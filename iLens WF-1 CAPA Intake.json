@@ -1,0 +1,865 @@
+{
+  "name": "iLens WF-1 CAPA Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "16cb6b01-6d91-408a-923d-b113b8fa08a4",
+      "name": "A1 Trigger From Main Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "backendUrl",
+              "type": "string",
+              "value": "http://CHANGE_ME_BACKEND:8000"
+            },
+            {
+              "id": "c2",
+              "name": "dashboardUrl",
+              "type": "string",
+              "value": "http://CHANGE_ME_DASHBOARD"
+            },
+            {
+              "id": "c3",
+              "name": "managerChatId",
+              "type": "string",
+              "value": "CHANGE_ME_MANAGER_CHAT_ID"
+            },
+            {
+              "id": "c4",
+              "name": "fallbackChatId",
+              "type": "string",
+              "value": "CHANGE_ME_FALLBACK_GROUP_CHAT_ID"
+            },
+            {
+              "id": "c5",
+              "name": "adminChatId",
+              "type": "string",
+              "value": "CHANGE_ME_ADMIN_CHAT_ID"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "4136296b-76f7-44bf-b2ef-3b409601a4fb",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "x1",
+              "name": "source_action",
+              "type": "string",
+              "value": "={{ $json.action }}"
+            },
+            {
+              "id": "x2",
+              "name": "defect_type",
+              "type": "string",
+              "value": "={{ $json.details?.defect_type ?? \"\" }}"
+            },
+            {
+              "id": "x3",
+              "name": "severity_level",
+              "type": "string",
+              "value": "={{ $json.details?.severity_level ?? \"\" }}"
+            },
+            {
+              "id": "x4",
+              "name": "severity_score",
+              "type": "number",
+              "value": "={{ $json.details?.severity_score ?? 0 }}"
+            },
+            {
+              "id": "x5",
+              "name": "anomaly_score",
+              "type": "number",
+              "value": "={{ $json.details?.anomaly_score ?? 0 }}"
+            },
+            {
+              "id": "x6",
+              "name": "image_name",
+              "type": "string",
+              "value": "={{ $json.details?.image_name ?? \"\" }}"
+            },
+            {
+              "id": "x7",
+              "name": "category",
+              "type": "string",
+              "value": "={{ $json.details?.category ?? \"\" }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "63f9a827-5bcb-4780-b5ef-7d3ad8522318",
+      "name": "A2 Build CAPA Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Config\").item.json.backendUrl }}/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"username\": \"CHANGE_ME_SERVICE_USER\", \"password\": \"CHANGE_ME_SERVICE_PASSWORD\" } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "4c8b767b-177a-470b-a7c4-6ba086a88968",
+      "name": "Login Automation Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        672,
+        432
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Config\").item.json.backendUrl }}/capa/cases",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $(\"Login Automation Account\").item.json.access_token ?? $(\"Login Automation Account\").item.json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { inspection_id: $(\"A2 Build CAPA Context\").item.json.inspection_id, source_action: $(\"A2 Build CAPA Context\").item.json.source_action, notified_role: $(\"A2 Build CAPA Context\").item.json.notified_role, notified_at: $(\"A2 Build CAPA Context\").item.json.notified_at, notification_status: $(\"A2 Build CAPA Context\").item.json.telegram_ok ? \"SENT\" : \"FAILED\", telegram_message_id: $(\"A2 Build CAPA Context\").item.json.telegram_message_id, automation_execution_id: $execution.id } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "f4f6a755-bb8f-446e-9e13-7a40f0e8af88",
+      "name": "A4 Create CAPA Case",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        896,
+        432
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "CHANGE_ME_TELEGRAM_CHAT_ID",
+        "text": "=🚨 <b>CAPA creation FAILED</b>\nInspection: {{ $(\"A2 Build CAPA Context\").item.json.inspection_id }}\nAction: {{ $(\"A2 Build CAPA Context\").item.json.source_action }}\nCreate the case manually or fix the Backend, then re-run.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "02f7a4e7-b08d-41aa-8a9e-c3fab37ef00c",
+      "name": "A4b Telegram Admin: Create Case Failed",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.is_new }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "07e29738-405d-44ea-9273-65d787105f58",
+      "name": "A5 Is New Case?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $(\"Config\").item.json.backendUrl }}/capa/recurrence",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "inspection_id",
+              "value": "={{ $(\"A2 Build CAPA Context\").item.json.inspection_id }}"
+            },
+            {
+              "name": "window_days",
+              "value": "30"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $(\"Login Automation Account\").item.json.access_token ?? $(\"Login Automation Account\").item.json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "3ef9a68d-96aa-4001-b503-c20ad58bbe65",
+      "name": "A6 Check Recurrence",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1344,
+        336
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.previous_closed_capa_same_defect_90d ?? 0) > 0 }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.same_batch_count ?? 0) >= 2 || ($json.same_line_count_7d ?? 0) >= 3 }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"A2 Build CAPA Context\").item.json.source_action === \"ESCALATED\" || [\"HIGH\",\"CRITICAL\",\"MAJOR\"].includes(String($(\"A2 Build CAPA Context\").item.json.severity_level).toUpperCase()) }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "STANDARD"
+        }
+      },
+      "id": "6f5bc48d-45e3-42ac-a018-98c9eeef9657",
+      "name": "A7 Classify CAPA Level",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1568,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l1",
+              "name": "capa_level",
+              "type": "string",
+              "value": "CRITICAL"
+            },
+            {
+              "id": "l2",
+              "name": "classification_reason",
+              "type": "string",
+              "value": "REPEAT_AFTER_CLOSED_CAPA"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "e4b5ebe6-dc91-4dd5-8aea-0eff71502734",
+      "name": "Set Level: CRITICAL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1792,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $(\"Config\").item.json.backendUrl }}/capa/cases/{{ $(\"A4 Create CAPA Case\").item.json.capa_id }}/classification",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $(\"Login Automation Account\").item.json.access_token ?? $(\"Login Automation Account\").item.json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { capa_level: $json.capa_level, recurrence_flag: ($(\"A6 Check Recurrence\").item.json.same_defect_count_window ?? 0) > 0, linked_case_ids: $(\"A6 Check Recurrence\").item.json.previous_case_ids ?? [], reason: $json.classification_reason } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "99c612c1-8699-4412-9953-aa3d817887fd",
+      "name": "A8 Classify Case",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2016,
+        240
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.assigned_to?.telegram_chat_id ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "827b91bb-db77-4aaa-9b95-694def3a952a",
+      "name": "A9 Has Telegram Chat ID?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "CHANGE_ME_TELEGRAM_CHAT_ID",
+        "text": "=📋 <b>CAPA {{ $(\"A4 Create CAPA Case\").item.json.case_no }}</b> | Level: <b>{{ $(\"A8 Classify Case\").item.json.capa_level }}</b>\nInspection: {{ $(\"A2 Build CAPA Context\").item.json.inspection_id }} | Defect: {{ $(\"A2 Build CAPA Context\").item.json.defect_type }}\nSeverity: {{ $(\"A2 Build CAPA Context\").item.json.severity_level }}\nPlan due: {{ $(\"A8 Classify Case\").item.json.plan_due_at }}\n\nAction required: submit Root Cause, Corrective Action, Preventive Action, Responsible Person and Deadline:\n{{ $(\"Config\").item.json.dashboardUrl }}/capa/{{ $(\"A4 Create CAPA Case\").item.json.capa_id }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "7a1b8257-4dfe-4122-bf04-52c8d58e08ea",
+      "name": "A10 Telegram: Assign Case",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2464,
+        176
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.capa_level }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "STANDARD"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "abac6c3f-cee9-44a1-bd39-465a458beb6e",
+      "name": "A11 Needs Manager Visibility?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "CHANGE_ME_TELEGRAM_CHAT_ID",
+        "text": "=⚠️ <b>Elevated CAPA {{ $(\"A4 Create CAPA Case\").item.json.case_no }}</b> ({{ $(\"A8 Classify Case\").item.json.capa_level }})\nReason: {{ $(\"A8 Classify Case\").item.json.reason }}\nInspection: {{ $(\"A2 Build CAPA Context\").item.json.inspection_id }} | Defect: {{ $(\"A2 Build CAPA Context\").item.json.defect_type }}\n{{ $(\"Config\").item.json.dashboardUrl }}/capa/{{ $(\"A4 Create CAPA Case\").item.json.capa_id }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "7e795310-0470-4034-9215-068104195a29",
+      "name": "A12 Telegram Manager: Elevated Case",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2912,
+        144
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "CHANGE_ME_TELEGRAM_CHAT_ID",
+        "text": "=⚠️ <b>No Telegram ID for the assignee</b>\nCAPA {{ $(\"A4 Create CAPA Case\").item.json.case_no }} | Inspection {{ $(\"A2 Build CAPA Context\").item.json.inspection_id }}\nDefect: {{ $(\"A2 Build CAPA Context\").item.json.defect_type }}\n{{ $(\"Config\").item.json.dashboardUrl }}/capa/{{ $(\"A4 Create CAPA Case\").item.json.capa_id }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "f3570496-c2e3-4d2e-b49b-61a0d2aa34cb",
+      "name": "A14 Telegram Fallback Group",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2912,
+        432
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l1",
+              "name": "capa_level",
+              "type": "string",
+              "value": "ELEVATED"
+            },
+            {
+              "id": "l2",
+              "name": "classification_reason",
+              "type": "string",
+              "value": "SYSTEMIC_PATTERN"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "2f3b9916-db92-41c6-bbf7-a76bb4f2fca8",
+      "name": "Set Level: ELEVATED (Pattern)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1792,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l1",
+              "name": "capa_level",
+              "type": "string",
+              "value": "ELEVATED"
+            },
+            {
+              "id": "l2",
+              "name": "classification_reason",
+              "type": "string",
+              "value": "ESCALATED_OR_HIGH_SEVERITY"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "170ef737-77f7-4a18-b099-4b66fb5d6f50",
+      "name": "Set Level: ELEVATED (Severity)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1792,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "l1",
+              "name": "capa_level",
+              "type": "string",
+              "value": "STANDARD"
+            },
+            {
+              "id": "l2",
+              "name": "classification_reason",
+              "type": "string",
+              "value": "ISOLATED_CASE"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "44b9837a-d577-4fd3-8ffb-5e90ccb01d1b",
+      "name": "Set Level: STANDARD",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1792,
+        624
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "A1 Trigger From Main Workflow": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "A2 Build CAPA Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Login Automation Account": {
+      "main": [
+        [
+          {
+            "node": "A4 Create CAPA Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A4 Create CAPA Case": {
+      "main": [
+        [
+          {
+            "node": "A5 Is New Case?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "A4b Telegram Admin: Create Case Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A5 Is New Case?": {
+      "main": [
+        [
+          {
+            "node": "A6 Check Recurrence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "A6 Check Recurrence": {
+      "main": [
+        [
+          {
+            "node": "A7 Classify CAPA Level",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A7 Classify CAPA Level": {
+      "main": [
+        [
+          {
+            "node": "Set Level: CRITICAL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Level: ELEVATED (Pattern)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Level: ELEVATED (Severity)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Level: STANDARD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A8 Classify Case": {
+      "main": [
+        [
+          {
+            "node": "A9 Has Telegram Chat ID?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A10 Telegram: Assign Case": {
+      "main": [
+        [
+          {
+            "node": "A11 Needs Manager Visibility?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A2 Build CAPA Context": {
+      "main": [
+        [
+          {
+            "node": "Login Automation Account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Level: CRITICAL": {
+      "main": [
+        [
+          {
+            "node": "A8 Classify Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Level: ELEVATED (Pattern)": {
+      "main": [
+        [
+          {
+            "node": "A8 Classify Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Level: ELEVATED (Severity)": {
+      "main": [
+        [
+          {
+            "node": "A8 Classify Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Level: STANDARD": {
+      "main": [
+        [
+          {
+            "node": "A8 Classify Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A9 Has Telegram Chat ID?": {
+      "main": [
+        [
+          {
+            "node": "A10 Telegram: Assign Case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "A14 Telegram Fallback Group",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A11 Needs Manager Visibility?": {
+      "main": [
+        [
+          {
+            "node": "A12 Telegram Manager: Elevated Case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "A12 Telegram Manager: Elevated Case": {
+      "main": [
+        []
+      ]
+    },
+    "A14 Telegram Fallback Group": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

@@ -1,0 +1,361 @@
+{
+  "name": "iLens Supervisor Action",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "backendUrl",
+              "type": "string",
+              "value": "http://CHANGE_ME_BACKEND:8000"
+            },
+            {
+              "id": "c2",
+              "name": "engineerChatId",
+              "type": "string",
+              "value": "CHANGE_ME_QUALITY_ENGINEER_CHAT_ID"
+            },
+            {
+              "id": "c3",
+              "name": "managerChatId",
+              "type": "string",
+              "value": "CHANGE_ME_QUALITY_MANAGER_CHAT_ID"
+            },
+            {
+              "id": "c4",
+              "name": "=inspection_id",
+              "type": "number",
+              "value": "={{ $json.body?.inspection_id ?? $json.inspection_id }}"
+            },
+            {
+              "id": "c5",
+              "name": "=action",
+              "type": "string",
+              "value": "=  {{ $json.body?.action ?? $json.action }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "acb5d248-0561-4804-b98b-5246f526e0bb",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        576,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ilens-supervisor-action",
+        "options": {}
+      },
+      "id": "ef34199e-6de9-4235-a332-4ea0d58c5cc6",
+      "name": "Supervisor Action Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        336,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $(\"Config\").item.json.backendUrl }}/report/{{ $(\"Config\").item.json.inspection_id }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $(\"Login Supervisor\").item.json.access_token ?? $(\"Login Supervisor\").item.json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "1a3d8ae3-df3d-44e1-9a03-cfcc8b083f8d",
+      "name": "Get Inspection Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1120,
+        96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $(\"Config\").item.json.action }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "REWORK_APPROVED",
+              "id": "af15bfab-8a26-4929-9f11-7553c6ed878b"
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "62fe6ead-c122-40e8-b947-1826a67fece6",
+      "name": "Route Decision",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Config\").item.json.backendUrl }}/supervisor/inspections/{{ $(\"Config\").item.json.inspection_id }}/approve-rework",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $(\"Login Supervisor\").item.json.access_token ?? $(\"Login Supervisor\").item.json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "60388827-9d8a-41fb-8967-19595f173a15",
+      "name": "Approve Rework",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1568,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Config\").item.json.backendUrl }}/supervisor/inspections/{{ $(\"Config\").item.json.inspection_id }}/escalate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $(\"Login Supervisor\").item.json.access_token ?? $(\"Login Supervisor\").item.json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "42e8d2cb-0d93-490c-a52d-b55123b6445f",
+      "name": "Escalate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1568,
+        192
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "chatId": "CHANGE_ME_TELEGRAM_CHAT_ID",
+        "text": "=🛠 <b>Rework Approved</b>\nInspection ID: {{ $(\"Get Inspection Details\").item.json.inspection_id }}\nImage: {{ $(\"Get Inspection Details\").item.json.image_name }}\nCategory: {{ $(\"Get Inspection Details\").item.json.category }}\nDefect Type: {{ $(\"Get Inspection Details\").item.json.defect_type }}\nSeverity: {{ $(\"Get Inspection Details\").item.json.severity_level }} ({{ $(\"Get Inspection Details\").item.json.severity_score }})\nAnomaly Score: {{ $(\"Get Inspection Details\").item.json.anomaly_score }} | Threshold: {{ $(\"Get Inspection Details\").item.json.threshold }}\nRecommended Action: {{ $(\"Get Inspection Details\").item.json.recommended_action }}\nStatus: {{ $json.status ?? \"REWORK_APPROVED\" }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "b4532b70-f2f1-40c3-a3ad-26f5da971228",
+      "name": "Telegram Quality Engineer",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "CHANGE_ME_TELEGRAM_CHAT_ID",
+        "text": "=🚨 <b>Inspection Escalated</b>\nInspection ID: {{ $(\"Get Inspection Details\").item.json.inspection_id }}\nImage: {{ $(\"Get Inspection Details\").item.json.image_name }}\nCategory: {{ $(\"Get Inspection Details\").item.json.category }}\nDefect Type: {{ $(\"Get Inspection Details\").item.json.defect_type }}\nSeverity: {{ $(\"Get Inspection Details\").item.json.severity_level }} ({{ $(\"Get Inspection Details\").item.json.severity_score }})\nAnomaly Score: {{ $(\"Get Inspection Details\").item.json.anomaly_score }} | Threshold: {{ $(\"Get Inspection Details\").item.json.threshold }}\nStatus: {{ $json.status ?? \"ESCALATED\" }}\nDecision Time: {{ $now.toFormat(\"yyyy-MM-dd HH:mm\") }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "744795ae-b347-4e15-8f08-e51950232a54",
+      "name": "Telegram Quality Manager",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        192
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Config\").item.json.backendUrl }}/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"username\": \"CHANGE_ME_SUPERVISOR_USER\", \"password\": \"CHANGE_ME_SUPERVISOR_PASSWORD\" ,\"login_mode\": \"factory_supervisor\" } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "a77cb81d-405c-4c86-acfe-2078f6e9a753",
+      "name": "Login Supervisor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        816,
+        96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Login Supervisor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supervisor Action Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Inspection Details": {
+      "main": [
+        [
+          {
+            "node": "Route Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Decision": {
+      "main": [
+        [
+          {
+            "node": "Approve Rework",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Rework": {
+      "main": [
+        [
+          {
+            "node": "Telegram Quality Engineer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalate": {
+      "main": [
+        [
+          {
+            "node": "Telegram Quality Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Quality Engineer": {
+      "main": [
+        []
+      ]
+    },
+    "Telegram Quality Manager": {
+      "main": [
+        []
+      ]
+    },
+    "Login Supervisor": {
+      "main": [
+        [
+          {
+            "node": "Get Inspection Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

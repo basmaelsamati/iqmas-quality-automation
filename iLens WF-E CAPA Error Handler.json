@@ -1,0 +1,184 @@
+{
+  "name": "iLens WF-E CAPA Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "da3a662d-d1fb-4e25-ae94-4345c8565711",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        224,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "msg",
+              "name": "text",
+              "type": "string",
+              "value": "=🚨 <b>iLens Automation Error</b>\nWorkflow: {{ $json.workflow.name }}\nFailed Node: {{ $json.execution.lastNodeExecuted }}\nError: {{ $json.execution.error.message }}\nExecution: {{ $json.execution.url }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "ce9a7684-b6ec-409c-a7d1-6b4ed56546ae",
+      "name": "Format Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "CHANGE_ME_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "b8ed52b0-37d8-4197-8fb8-44dd83918cee",
+      "name": "Telegram Admin Channel",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "f57510fd-2057-4f5e-9b05-7d6a4574d858",
+      "name": "Called From Other iLens Workflows",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1a2dd06-6140-47c7-96fc-bb78cb4ab7be",
+      "name": "Manual Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const j=$input.first().json||{}; const e=j.execution||{}; const err=j.error||e.error||{}; return [{json:{workflow:{name:(j.workflow&&j.workflow.name)||j.workflow_name||'iLens (unknown workflow)'},execution:{lastNodeExecuted:e.lastNodeExecuted||j.failed_node||'unknown',url:e.url||'n/a',error:{message:err.message||j.message||'Unknown error'}},inspection_id:j.inspection_id||null,capa_id:j.capa_id||null}}];"
+      },
+      "id": "8558765d-162d-4bf5-8663-d976b4bcec8e",
+      "name": "Normalize Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd=$getWorkflowStaticData('global'); sd.errors=sd.errors||[]; const j=$input.first().json||{}; const rec={error_id:'ERR-'+(sd.errors.length+1),workflow_name:j.workflow?.name||'iLens (unknown workflow)',failed_node:j.execution?.lastNodeExecuted||'unknown',message:j.execution?.error?.message||'Unknown error',inspection_id:j.inspection_id||null,capa_id:j.capa_id||null,occurred_at:new Date().toISOString()}; sd.errors.push(rec); return [{json:{handled:true,error:rec,telegram_alert_sent:true}}];"
+      },
+      "id": "f4b3633b-fdcb-4d83-ba73-47f00b259911",
+      "name": "Record Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        192
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Called From Other iLens Workflows": {
+      "main": [
+        [
+          {
+            "node": "Normalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test": {
+      "main": [
+        [
+          {
+            "node": "Normalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Error": {
+      "main": [
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Admin Channel": {
+      "main": [
+        [
+          {
+            "node": "Record Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error": {
+      "main": [
+        [
+          {
+            "node": "Telegram Admin Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
