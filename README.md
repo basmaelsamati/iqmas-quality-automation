@@ -10,7 +10,7 @@ Detecting the defect is only the beginning. A supervisor must make a decision, a
 
 Managing these processes manually can lead to delayed decisions, communication gaps, missed deadlines, and repeated quality issues.
 
-iLens is an intelligent industrial quality management and workflow automation layer designed to address these challenges by transforming inspection decisions into structured, automated, and traceable operational processes.
+IQMAS is an intelligent industrial quality management and workflow automation layer designed to address these challenges by transforming inspection decisions into structured, automated, and traceable operational processes.
 
 The system combines workflow automation, rule-based decision-making, REST API integration, and real-time notifications to support industrial quality management.
 
@@ -496,11 +496,11 @@ The workflows require external services and appropriate configuration to operate
 
 ## 20. Conclusion
 
-iLens demonstrates how industrial quality management can move beyond isolated defect detection toward structured and automated operational decision-making. By combining supervisor decision processing, CAPA management, defect recurrence analysis, SLA monitoring, and centralized error handling, the project provides a modular foundation for intelligent industrial workflow automation.
+IQMAS demonstrates how industrial quality management can move beyond isolated defect detection toward structured and automated operational decision-making. By combining supervisor decision processing, CAPA management, defect recurrence analysis, SLA monitoring, and centralized error handling, the project provides a modular foundation for intelligent industrial workflow automation.
 
 The objective is not simply to automate individual tasks, but to create a more connected, traceable, and responsive quality management process.
 
-**iLens — From Defect Detection to Intelligent Quality Action.**
+**IQMAS — From Defect Detection to Intelligent Quality Action.**
 
 ---
 
